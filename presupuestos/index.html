@@ -184,7 +184,7 @@ const LIB=[
 ];
 
 /* ===== Configuración de negocio ===== */
-const NEG=[['b_tax','Impuesto sobre materiales',8.25,'%'],['b_mk','Margen sobre materiales que compras',15,'%'],['b_cont','Imprevistos',10,'%'],['b_dep','Depósito para empezar',50,'%'],['b_min','Cargo mínimo por visita',95,'$'],['b_hour','Tu tarifa por hora',65,'$/h'],['b_hpay','Pago al ayudante',20,'$/h'],['b_hbill','Cobro al cliente por ayudante',35,'$/h'],['b_speed','Rapidez con ayudante (1.6 = 60 % más rápido)',1.6,'×'],['b_dumpS','Desecho – poco volumen',100,'$'],['b_dumpM','Desecho – volumen medio',150,'$'],['b_dumpL','Desecho – mucho volumen',200,'$']];
+const NEG=[['b_tax','Impuesto sobre materiales',8.25,'%'],['b_mk','Margen sobre materiales que compras',15,'%'],['b_cont','Imprevistos',10,'%'],['b_dep','Depósito para empezar',50,'%'],['b_min','Cargo mínimo por visita',95,'$'],['b_hour','Tu tarifa por hora',110,'$/h'],['b_hpay','Pago al ayudante',35,'$/h'],['b_hbill','Cobro al cliente por ayudante',35,'$/h'],['b_contH','Imprevistos cuando cobras por hora',0,'%'],['b_speed','Rapidez con ayudante (1.6 = 60 % más rápido)',1.6,'×'],['b_dumpS','Desecho – poco volumen',100,'$'],['b_dumpM','Desecho – volumen medio',150,'$'],['b_dumpL','Desecho – mucho volumen',200,'$']];
 
 /* ===== Trabajos ===== */
 const n=(id,l,d,x={})=>({id,l,ty:'n',d,...x}), s=(id,l,o,d)=>({id,l,ty:'s',o,d:d??o[0][0]}), c=(id,l,d=false)=>({id,l,ty:'c',d}), t=(id,l,d='')=>({id,l,ty:'t',d});
@@ -364,9 +364,9 @@ const M=[
   R.rec=v.poe>0||(v.alto&&ext>0);
   R.desc='Instalación de seguridad: '+[v.cwe?v.cwe+' cámara(s) exterior':'',v.cwi?v.cwi+' cámara(s) interior':'',v.timb?v.timb+' timbre(s) con video':'',v.flood?v.flood+' cámara(s) con reflector':'',v.poe?v.poe+' cámara(s) cableadas PoE':'',v.nvr?'grabador NVR':''].filter(Boolean).join(', ')+(v.app?', configuración de la app':'')+'.';
  }},
-{id:'otro',name:'Otro trabajo',p:[],
- f:[t('desc','Descripción del trabajo','Reparaciones varias'),n('hrs','Horas de trabajo',2),n('mcost','Materiales ($ costo)',0)],
- calc(v,{Lb,R}){if(!v.hrs&&!v.mcost)return;Lb(v.desc||'Trabajo',v.hrs,'h','b_hour',1);if(v.mcost)R.mat.push({n:'Materiales: '+(v.desc||'trabajo'),q:1,u:'trabajo',p:v.mcost,t:v.mcost});R.lib.push('hora');R.desc=(v.desc||'Trabajo')+'.'}}
+...[['otro',1],['otro2',2],['otro3',3]].map(([id,i])=>({id,name:'Trabajo libre '+i,p:[],
+ f:[t('nombre','Nombre del trabajo (sale en el presupuesto)',''),t('desc','Descripción para el cliente',''),n('hrs','Horas de trabajo (tú solo)',0),n('mcost','Otros materiales ($ costo)',0)],
+ calc(v,{Lb,R}){if(!v.hrs&&!v.mcost)return;Lb(v.nombre||v.desc||'Trabajo',v.hrs,'h','b_hour',1);if(v.mcost)R.mat.push({n:'Materiales: '+(v.nombre||'trabajo'),q:1,u:'trabajo',p:v.mcost,t:v.mcost});R.lib.push('hora');R.desc=(v.desc||v.nombre||'Trabajo')+'.'}}))
 ];
 
 /* ===== Construir interfaz ===== */
@@ -377,28 +377,34 @@ const fieldHTML=(m,f)=>{const id=m.id+'_'+f.id;
  if(f.ty==='s')return `<label>${f.l}<select id="${id}">${f.o.map(o=>`<option value="${o[0]}" ${o[0]===f.d?'selected':''}>${o[1]}</option>`).join('')}</select></label>`;
  if(f.ty==='t')return `<label>${f.l}<input id="${id}" value="${esc(f.d)}" autocomplete="off"></label>`;
  return `<label>${f.l}<input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${f.d}"></label>`;};
-const COMMON=[{id:'inc',l:'Incluir en el presupuesto',ty:'c',d:false},{id:'mat',l:'El material lo pone',ty:'s',o:[['yo','Yo lo compro'],['cli','El cliente lo compra']]},{id:'ayu',l:'Ayudante',ty:'s',o:[['auto','Automático (según el trabajo)'],['si','Sí, con ayudante'],['no','No, trabajo solo']]}];
+const COMMON=[{id:'inc',l:'Incluir en el presupuesto',ty:'c',d:false},{id:'mat',l:'El material lo pone',ty:'s',o:[['yo','Yo lo compro'],['cli','El cliente lo compra']]},{id:'ayu',l:'Ayudante',ty:'s',o:[['auto','Automático (según el trabajo)'],['si','Sí, con ayudante'],['no','No, trabajo solo']]},{id:'xh',l:'Horas adicionales (tú solo)',ty:'n',d:0}];
 M.forEach(m=>{m.f=[...COMMON.map(x=>({...x,d:x.d??x.o[0][0]})),...m.f]});
+const jn=r=>(r.v&&r.v.nombre)||r.m.name;
 let html=`<section class="view" id="v_presupuesto">
  <div class="two"><div>
   <fieldset><legend>Cliente</legend><div class="grid">
    <label>Nombre<input id="cli_nombre" autocomplete="off"></label><label>Dirección<input id="cli_dir" autocomplete="off"></label>
    <label>Teléfono<input id="cli_tel" inputmode="tel" autocomplete="off"></label><label>Email<input id="cli_email" inputmode="email" autocomplete="off"></label><label>Fecha<input id="cli_fecha" type="date"></label>
-   <label>Desecho de escombros<select id="cli_dump"><option value="auto">Automático según el trabajo</option><option value="0">Sin desecho</option><option value="S">Poco volumen</option><option value="M">Volumen medio</option><option value="L">Mucho volumen</option></select></label></div>
+   <label>Desecho de escombros<select id="cli_dump"><option value="auto">Automático según el trabajo</option><option value="0">Sin desecho</option><option value="S">Poco volumen</option><option value="M">Volumen medio</option><option value="L">Mucho volumen</option></select></label>
+   <label>El desecho en el presupuesto<select id="cli_dumpmode"><option value="linea">En una línea aparte</option><option value="repartir">Repartido en los trabajos</option></select></label></div>
    <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="cli_qplan">Incluir el plano en el presupuesto</label><label class="chk"><input type="checkbox" id="cli_qfoto">Incluir las fotos</label></div>
    <label style="margin-top:12px">Notas para el cliente<input id="cli_notas" autocomplete="off" placeholder="ej. El cliente mueve sus objetos personales antes de empezar"></label></fieldset>
   <h2>Trabajos</h2><p class="sub">Toca el nombre para abrir el trabajo y llenar los datos.</p>
   <div class="jobs" id="jobs"></div>
- </div><div class="res"><div class="tot" id="sumTot"></div>
+ </div><div class="res"><div class="tot" id="sumTot"></div><div class="tip" id="mine"></div>
   <div class="row"><button class="btn pri" type="button" id="saveQ">Guardar presupuesto</button><button class="btn" type="button" id="newQ">Nuevo</button></div><p class="msg" id="msg" aria-live="polite"></p>
+  <button class="btn" type="button" id="tplQ">Abrir plantilla: Cuarto + closet + puerta</button>
   <details><summary>Presupuestos guardados <small id="savedN"></small></summary><ul class="saved" id="saved"></ul></details>
  </div></div>
  <h2 style="margin-top:22px">Presupuesto para el cliente</h2><p class="sub">Esto es lo único que ve el cliente: sin tus costos, horas ni ganancia.</p>
  <div class="row" style="margin-top:8px"><button class="btn or" type="button" id="pdf">Descargar PDF para imprimir</button><button class="btn" type="button" id="copy2">Copiar como texto</button></div><p class="msg" id="msg2" aria-live="polite"></p>
  <div id="quote"></div>
+ <h2 style="margin-top:26px">Lista de materiales del proyecto</h2><p class="sub">Todo el material de los trabajos incluidos, con cantidades y precios. Sirve para comprar o para pasársela al cliente.</p>
+ <div class="row" style="margin-top:8px"><button class="btn or" type="button" id="pdfMat">Descargar lista (PDF)</button><button class="btn" type="button" id="copyMat">Copiar lista</button></div><p class="msg" id="msg3" aria-live="polite"></p>
+ <div id="projMat"></div>
 </section>`;
 M.forEach(m=>{
- const com=m.f.slice(0,3),rest=m.f.slice(3);
+ const com=m.f.slice(0,4),rest=m.f.slice(4);
  html+=`<section class="view" id="v_${m.id}" hidden><div class="two"><div>
   <h2 style="margin-bottom:10px">${m.name}</h2>
   <div class="common grid">${com.map(f=>fieldHTML(m,f)).join('')}</div>
@@ -420,7 +426,7 @@ html+=`<section class="view" id="v_plano" hidden><h2>Plano y fotos</h2><p class=
 html+=`<section class="view" id="v_biblioteca" hidden><h2>Biblioteca de instrucciones</h2><p class="sub">Pasos, herramientas y tiempo de cada trabajo. Úsala en sitio o para entrenar a tu ayudante.</p>
  <div class="libbar"><label>Buscar<input id="libq" type="search" placeholder="ej. ventilador, hueco, LVP" autocomplete="off"></label><label>Categoría<select id="libc"><option value="">Todas</option>${[...new Set(LIB.map(x=>x.cat))].map(c=>`<option>${c}</option>`).join('')}</select></label></div><div id="libout"></div></section>`;
 html+=`<section class="view" id="v_precios" hidden><h2>Precios y tarifas</h2><p class="sub">Precios de referencia para Houston/Katy. Cámbialos por lo que pagas y cobras; se guardan en este teléfono.</p>
- <fieldset><legend>Negocio y ayudante</legend><div class="grid">${NEG.map(p=>`<label>${p[1]} (${p[3]})<input id="pr_${p[0]}" type="number" inputmode="decimal" step="any" min="0" value="${p[2]}"></label>`).join('')}</div></fieldset>
+ <fieldset><legend>Negocio y ayudante</legend><div class="grid"><label>Cómo cobras la mano de obra<select id="pr_modo"><option value="hora">Por hora (tu tarifa + ayudante)</option><option value="tarea">Por tarea (tarifa de cada trabajo)</option></select></label>${NEG.map(p=>`<label>${p[1]} (${p[3]})<input id="pr_${p[0]}" type="number" inputmode="decimal" step="any" min="0" value="${p[2]}"></label>`).join('')}</div></fieldset>
  ${M.filter(m=>m.p.length).map(m=>`<details><summary>${m.name}<small>${m.p.length} precios</small></summary><div class="grid" style="padding-bottom:12px">${m.p.map(p=>`<label>${p[1]} (${p[3]})<input id="pr_${p[0]}" type="number" inputmode="decimal" step="any" min="0" value="${p[2]}"></label>`).join('')}</div></details>`).join('')}
  <button class="btn" type="button" id="resetP" style="margin-top:12px">Volver a precios de referencia</button></section>`;
 $('main').innerHTML=html;
@@ -450,18 +456,20 @@ function run(m){
  const Lb=(nm,q,u,k,h)=>{q=r1(q);if(q>0)R.lab.push({n:nm,q,u,p:pr(k),t:q*pr(k),h:q*h})};
  const T=(...a)=>a.forEach(x=>R.tools.add(x));
  m.calc(v,{Ma,Lb,T,R});
+ if(v.xh>0)Lb('Horas adicionales',v.xh,'h','b_hour',1);
  const X=ex(m.id);R.gone=R.mat.filter(x=>X.hm.includes(mkey(x.n))).map(x=>mkey(x.n));R.mat=R.mat.filter(x=>!X.hm.includes(mkey(x.n)));
  X.am.forEach((a,i)=>R.mat.push({n:a.n,q:a.q,u:a.u,p:a.p,t:a.q*a.p,cus:i+1}));
  R.goneT=X.ht.filter(t=>R.tools.has(t));X.ht.forEach(t=>R.tools.delete(t));X.at.forEach(t=>R.tools.add(t));
  const hrs=R.lab.reduce((s,x)=>s+x.h,0),helper=hrs>0&&(v.ayu==='si'||(v.ayu==='auto'&&R.rec)),sp=pr('b_speed')||1;
- const onsite=helper?hrs/sp:hrs;
+ const onsite=helper?hrs/sp:hrs,hourly=$('pr_modo').value==='hora';
+ if(hourly){const rate=pr('b_hour'),f=helper?1/sp:1;R.lab.forEach(x=>{x.p=rate*f;x.t=x.h*rate*f})}
  if(helper)R.lab.push({n:'Ayudante en sitio',q:r1(onsite),u:'h',p:pr('b_hbill'),t:onsite*pr('b_hbill'),h:0,help:1});
- const tax=pr('b_tax')/100,mk=pr('b_mk')/100,cont=pr('b_cont')/100,cli=v.mat==='cli';
+ const tax=pr('b_tax')/100,mk=pr('b_mk')/100,cont=pr(hourly?'b_contH':'b_cont')/100,cli=v.mat==='cli';
  const mCost=R.mat.reduce((s,x)=>s+x.t,0),lCost=R.lab.reduce((s,x)=>s+x.t,0);
  const price=(cli?0:mCost*(1+tax)*(1+mk))+lCost,priceC=price*(1+cont);
  const myCost=(cli?0:mCost*(1+tax))+(helper?onsite*pr('b_hpay'):0);
  const days=hrs?Math.max(R.minDays,C(onsite/8)):0;
- return {m,v,R,hrs,onsite,helper,cli,mCost,lCost,price:priceC,income:priceC-myCost,days,inc:v.inc&&priceC>0.5,tax};
+ return {m,v,R,hrs,onsite,helper,cli,mCost,lCost,price:priceC,income:priceC-myCost,days,inc:v.inc&&priceC>0.5,tax,share:0,helperPay:helper?onsite*pr('b_hpay'):0};
 }
 let RES=[],view='presupuesto',lastText='';
 const DUMPN={S:'poco volumen',M:'volumen medio',L:'mucho volumen'};
@@ -471,8 +479,10 @@ function dumpLevel(inc){const sel=$('cli_dump').value;if(sel!=='auto')return sel
 function totals(){
  const inc=RES.filter(r=>r.inc);let tot=inc.reduce((s,r)=>s+r.price,0);const min=pr('b_min');
  const dl=inc.length?dumpLevel(inc):'0',dump=dl==='0'?0:pr('b_dump'+dl);tot+=dump;
+ const rep=$('cli_dumpmode').value==='repartir'&&dump>0,sh=inc.reduce((s,r)=>s+r.onsite,0);
+ RES.forEach(r=>r.share=0);if(rep)inc.forEach(r=>r.share=sh?dump*r.onsite/sh:dump/inc.length);
  const adj=inc.length&&tot<min?min-tot:0;tot+=adj;
- return {inc,tot,adj,dl,dump,dep:tot*pr('b_dep')/100,days:inc.length?Math.max(C(inc.reduce((s,r)=>s+r.onsite,0)/8),...inc.map(r=>r.R.minDays)):0,hrs:inc.reduce((s,r)=>s+r.onsite,0),income:inc.reduce((s,r)=>s+r.income,0)+adj};
+ return {inc,tot,adj,dl,dump,rep,dep:tot*pr('b_dep')/100,days:inc.length?Math.max(C(inc.reduce((s,r)=>s+r.onsite,0)/8),...inc.map(r=>r.R.minDays)):0,hrs:inc.reduce((s,r)=>s+r.onsite,0),income:inc.reduce((s,r)=>s+r.income,0)+adj};
 }
 const tbl=(rows,head,foot)=>rows.length?`<table class="stack"><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot?`<tfoot><tr><td colspan="${head.length-1}">${foot[0]}</td><td class="n">${foot[1]}</td></tr></tfoot>`:''}</table>`:'<p class="sub">Nada todavía.</p>';
 function renderJob(r){
@@ -497,7 +507,10 @@ function renderSummary(T){
  $('sumTot').innerHTML=`<small>Total del presupuesto</small><div class="big">${money(T.tot)}</div>
   <div class="kv"><span>Trabajos incluidos</span><b>${T.inc.length}</b></div><div class="kv"><span>Tiempo en sitio</span><b>${hfmt(T.hrs)} · ${T.days} día${T.days===1?'':'s'}</b></div>
   <div class="kv"><span>Desecho</span><b>${T.dump?DUMPN[T.dl]+' · '+money(T.dump):'No'}</b></div><div class="kv"><span>Depósito</span><b>${money(T.dep)}</b></div><div class="kv"><span>Tu ingreso estimado</span><b>${money(T.income)}</b></div>`;
- $('jobs').innerHTML=RES.map(r=>`<div class="job"><input type="checkbox" data-inc="${r.m.id}" ${r.v.inc?'checked':''} aria-label="Incluir ${r.m.name}" style="width:24px;height:24px;min-height:0;accent-color:var(--or)"><div><a href="#${r.m.id}">${r.m.name}</a><small>${r.price>0.5?hfmt(r.onsite)+(r.helper?' · con ayudante':'')+(r.cli?' · material del cliente':''):'Sin datos'}</small></div><b>${money(r.price)}</b></div>`).join('');
+ $('jobs').innerHTML=RES.map(r=>`<div class="job"><input type="checkbox" data-inc="${r.m.id}" ${r.v.inc?'checked':''} aria-label="Incluir ${esc(jn(r))}" style="width:24px;height:24px;min-height:0;accent-color:var(--or)"><div><a href="#${r.m.id}">${esc(jn(r))}</a><small>${r.price>0.5?hfmt(r.onsite)+(r.helper?' · con ayudante':'')+(r.cli?' · material del cliente':''):'Sin datos'}</small></div><b>${money(r.price+r.share)}</b></div>`).join('');
+ const mat=T.inc.filter(r=>!r.cli).reduce((s,r)=>s+r.mCost*(1+r.tax),0),hp=T.inc.reduce((s,r)=>s+r.helperPay,0),left=T.tot-mat-hp-T.dump;
+ $('mine').innerHTML=T.inc.length?`<h3>Tu resumen (solo lo ves tú)</h3><table><tbody><tr><td>Cobras al cliente</td><td class="n">${money(T.tot)}</td></tr><tr><td>− Material con impuesto</td><td class="n">${money(mat)}</td></tr><tr><td>− Pago al ayudante (${hfmt(T.inc.filter(r=>r.helper).reduce((s,r)=>s+r.onsite,0))} × $${pr('b_hpay')})</td><td class="n">${money(hp)}</td></tr><tr><td>− Desecho</td><td class="n">${money(T.dump)}</td></tr></tbody><tfoot><tr><td>Te queda</td><td class="n">${money(left)}</td></tr></tfoot></table><p class="sub">${T.days} día${T.days===1?'':'s'} · ${money(left/Math.max(1,T.days))} por día · ${money(left/Math.max(0.1,T.hrs))} por hora en la obra. Sin restar gasolina, herramientas ni impuestos.</p>`:'';
+ renderProjMat(T);
  $('quote').innerHTML=T.inc.length?`<div class="qwrap">${quoteDoc(T)}</div>`:'<p class="tip">Marca al menos un trabajo para armar el presupuesto.</p>';
  lastText=quoteText(T);
 }
@@ -506,23 +519,23 @@ function cli(){return {nm:$('cli_nombre').value.trim()||'Cliente',dir:$('cli_dir
 const qnum=c=>'YM-'+(c.fe||today()).replace(/-/g,'')+'-'+c.nm.split(/\s+/).filter(Boolean).map(w=>w[0]).join('').slice(0,3).toUpperCase()||'C';
 const fdate=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return dd+'/'+m+'/'+y};
 const addDays=(d,n)=>{const [y,m,dd]=(d||today()).split('-').map(Number);const x=new Date(y,m-1,dd+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-const clientDesc=r=>esc(r.R.desc)+(r.cli?' Los materiales los compra el cliente.':' Incluye materiales y mano de obra.');
+const clientDesc=r=>esc(r.R.desc)+(r.share>0.5?' Incluye retiro de escombros.':'')+(r.cli?' Los materiales los compra el cliente.':' Incluye materiales y mano de obra.');
 function quoteDoc(T,X){const c=cli();const buys=T.inc.filter(r=>r.cli&&r.R.mat.length);let i=0;
  return `<div class="qdoc"><div class="qh"><img src="${$('logo').src}" alt="Logo YM Handy Services"><div class="co"><h2>${CO.name}</h2><div class="by">${CO.by}</div><div>${CO.owner} · ${CO.tel}<br>${CO.mail} · ${CO.city}</div></div><div class="num">Presupuesto<b>${qnum(c)}</b>Fecha: ${fdate(c.fe)}<br>Válido hasta: ${fdate(addDays(c.fe,15))}</div></div>
  <div class="cl"><div><b>Cliente</b><br>${esc(c.nm)}${c.dir?'<br>'+esc(c.dir):''}</div><div>${c.tel?'Tel: '+esc(c.tel)+'<br>':''}${c.mail?esc(c.mail)+'<br>':''}Tiempo estimado: ${T.days} día${T.days===1?'':'s'} de trabajo</div></div>
  <table class="items"><thead><tr><th>#</th><th>Trabajo</th><th>Descripción</th><th class="n">Precio</th></tr></thead><tbody>
- ${T.inc.map(r=>`<tr><td>${++i}</td><td><b>${r.m.name}</b></td><td>${clientDesc(r)}</td><td class="n">${money(r.price)}</td></tr>`).join('')}
- ${T.dump?`<tr><td>${++i}</td><td><b>Desecho</b></td><td>Retiro y desecho de escombros (${DUMPN[T.dl]}).</td><td class="n">${money(T.dump)}</td></tr>`:''}
+ ${T.inc.map(r=>`<tr><td>${++i}</td><td><b>${esc(jn(r))}</b></td><td>${clientDesc(r)}</td><td class="n">${money(r.price+r.share)}</td></tr>`).join('')}
+ ${T.dump&&!T.rep?`<tr><td>${++i}</td><td><b>Desecho</b></td><td>Retiro y desecho de escombros (${DUMPN[T.dl]}).</td><td class="n">${money(T.dump)}</td></tr>`:''}
  ${T.adj?`<tr><td>${++i}</td><td><b>Cargo mínimo</b></td><td>Ajuste al cargo mínimo por visita.</td><td class="n">${money(T.adj)}</td></tr>`:''}</tbody></table>
  <div class="tt"><table><tr class="g"><td>Total</td><td class="n">${money(T.tot)}</td></tr><tr><td>Depósito para empezar (${pr('b_dep')}%)</td><td class="n">${money(T.dep)}</td></tr><tr><td>Saldo al terminar</td><td class="n">${money(T.tot-T.dep)}</td></tr></table></div>
- ${buys.length?`<h3>Materiales que compra el cliente</h3><ul>${buys.map(r=>`<li><b>${r.m.name}:</b> ${r.R.mat.map(x=>esc(x.n)+' ('+x.q+' '+esc(x.u)+')').join(', ')}</li>`).join('')}</ul>`:''}
+ ${buys.length?`<h3>Materiales que compra el cliente</h3><ul>${buys.map(r=>`<li><b>${esc(jn(r))}:</b> ${r.R.mat.map(x=>esc(x.n)+' ('+x.q+' '+esc(x.u)+')').join(', ')}</li>`).join('')}</ul>`:''}
  ${c.notas?`<h3>Notas</h3><p>${esc(c.notas)}</p>`:''}
  ${quoteExtras(X)}
  <h3>Condiciones</h3><ul class="small"><li>Presupuesto válido por 15 días desde la fecha.</li><li>${T.inc.every(r=>r.cli)?'El depósito aparta la fecha de trabajo':'El depósito se usa para comprar materiales y apartar la fecha'}; el saldo se paga al terminar el trabajo.</li><li>No incluye daños ocultos (subpiso, humedad, cableado, estructura) ni permisos de la ciudad. Si aparecen, se cotizan aparte y solo se hacen con aprobación del cliente.</li>${T.inc.some(r=>r.m.id==='electrico')?'<li>El trabajo eléctrico con cableado lo realiza un electricista con licencia.</li>':''}</ul>
  <div class="sig"><div>Firma del cliente / Fecha</div><div>${CO.owner} · ${CO.name}</div></div>
  <div class="ft">${CO.name} · ${CO.by} · ${CO.tel} · ${CO.mail}</div></div>`;}
 function quoteText(T){const c=cli();
- return `PRESUPUESTO ${qnum(c)} – ${CO.name}\n${CO.by}\n${CO.owner} · ${CO.tel} · ${CO.mail}\nFecha: ${fdate(c.fe)} · Válido hasta: ${fdate(addDays(c.fe,15))}\n\nCliente: ${c.nm}${c.dir?'\n'+c.dir:''}\n\n`+T.inc.map(r=>`• ${r.m.name}: ${money(r.price)}\n  ${r.R.desc}${r.cli?' Materiales los compra el cliente: '+r.R.mat.map(x=>x.n+' ('+x.q+' '+x.u+')').join(', ')+'.':' Incluye materiales.'}`).join('\n')+(T.dump?`\n• Desecho de escombros (${DUMPN[T.dl]}): ${money(T.dump)}`:'')+(T.adj?`\n• Ajuste a cargo mínimo: ${money(T.adj)}`:'')+`\n\nTOTAL: ${money(T.tot)}\nDepósito para empezar: ${money(T.dep)}\nSaldo al terminar: ${money(T.tot-T.dep)}\nTiempo estimado: ${T.days} día(s).${c.notas?'\nNotas: '+c.notas:''}\nNo incluye daños ocultos ni permisos.`;}
+ return `PRESUPUESTO ${qnum(c)} – ${CO.name}\n${CO.by}\n${CO.owner} · ${CO.tel} · ${CO.mail}\nFecha: ${fdate(c.fe)} · Válido hasta: ${fdate(addDays(c.fe,15))}\n\nCliente: ${c.nm}${c.dir?'\n'+c.dir:''}\n\n`+T.inc.map(r=>`• ${jn(r)}: ${money(r.price+r.share)}\n  ${r.R.desc}${r.cli?' Materiales los compra el cliente: '+r.R.mat.map(x=>x.n+' ('+x.q+' '+x.u+')').join(', ')+'.':' Incluye materiales.'}`).join('\n')+(T.dump&&!T.rep?`\n• Desecho de escombros (${DUMPN[T.dl]}): ${money(T.dump)}`:'')+(T.adj?`\n• Ajuste a cargo mínimo: ${money(T.adj)}`:'')+`\n\nTOTAL: ${money(T.tot)}\nDepósito para empezar: ${money(T.dep)}\nSaldo al terminar: ${money(T.tot-T.dep)}\nTiempo estimado: ${T.days} día(s).${c.notas?'\nNotas: '+c.notas:''}\nNo incluye daños ocultos ni permisos.`;}
 function renderLib(){const q=$('libq').value.trim().toLowerCase(),c=$('libc').value;
  const L=LIB.filter(e=>(!c||e.cat===c)&&(!q||(e.t+' '+e.cat+' '+e.steps.join(' ')).toLowerCase().includes(q)));
  $('libout').innerHTML=L.map(e=>libHTML(e,!!q&&L.length<4)).join('')||'<p class="sub">No hay resultados.</p>';}
@@ -677,6 +690,37 @@ function quoteExtras(X){let h='';
   const cs=PH.map(cell);h+=`<div class="pblk"><h3>Fotos del área</h3><div class="pgrid">${cs.slice(0,2).join('')}</div></div>${cs.length>2?`<div class="pgrid" style="margin-top:10px">${cs.slice(2).join('')}</div>`:''}`}
  return h}
 
+
+/* ===== Lista de materiales del proyecto ===== */
+let matText='';
+function projGroups(T){return T.inc.filter(r=>r.R.mat.length).map(r=>({name:jn(r),cli:r.cli,rows:r.R.mat,sub:r.mCost}))}
+function renderProjMat(T){const G=projGroups(T),tax=pr('b_tax')/100;
+ if(!G.length){$('projMat').innerHTML='<p class="sub">Los trabajos incluidos no llevan materiales todavía.</p>';matText='';return}
+ const sub=G.reduce((s,g)=>s+g.sub,0);
+ $('projMat').innerHTML=`<table class="stack"><thead><tr><th>Material</th><th class="n">Cantidad</th><th class="n">Precio</th><th class="n">Subtotal</th></tr></thead><tbody>${G.map(g=>`<tr><td colspan="4" style="background:var(--card);font-weight:700">${esc(g.name)}${g.cli?' · lo compra el cliente':''}</td></tr>`+g.rows.map(x=>`<tr><td>${esc(x.n)}</td><td class="n">${x.q} ${esc(x.u)}</td><td class="n">${money2(x.p)}</td><td class="n">${money2(x.t)}</td></tr>`).join('')).join('')}</tbody><tfoot><tr><td colspan="3">Subtotal ${money2(sub)} + impuesto ${money2(sub*tax)}</td><td class="n">${money2(sub*(1+tax))}</td></tr></tfoot></table>`;
+ const c=cli();matText=`LISTA DE MATERIALES – ${CO.name}\nCliente: ${c.nm} · ${fdate(c.fe)}\n\n`+G.map(g=>`${g.name}${g.cli?' (lo compra el cliente)':''}\n`+g.rows.map(x=>`  ☐ ${x.n}: ${x.q} ${x.u} · ${money2(x.t)}`).join('\n')).join('\n\n')+`\n\nSubtotal: ${money2(sub)}\nImpuesto: ${money2(sub*tax)}\nTotal: ${money2(sub*(1+tax))}`;}
+function matDoc(T){const G=projGroups(T),tax=pr('b_tax')/100,sub=G.reduce((s,g)=>s+g.sub,0),c=cli();
+ return `<div class="qdoc"><div class="qh"><img src="${$('logo').src}" alt="Logo YM Handy Services"><div class="co"><h2>${CO.name}</h2><div class="by">${CO.by}</div><div>${CO.owner} · ${CO.tel}<br>${CO.mail} · ${CO.city}</div></div><div class="num">Lista de materiales<b>${qnum(c)}</b>Fecha: ${fdate(c.fe)}</div></div>
+ <div class="cl"><div><b>Cliente</b><br>${esc(c.nm)}${c.dir?'<br>'+esc(c.dir):''}</div><div>Marca cada material cuando lo compres.</div></div>
+ <table class="items"><thead><tr><th>✓</th><th>Material</th><th class="n">Cantidad</th><th class="n">Precio</th><th class="n">Subtotal</th></tr></thead><tbody>${G.map(g=>`<tr><td colspan="5" style="background:#f4f2ee;font-weight:700">${esc(g.name)}${g.cli?' · lo compra el cliente':''}</td></tr>`+g.rows.map(x=>`<tr><td>☐</td><td>${esc(x.n)}</td><td class="n">${x.q} ${esc(x.u)}</td><td class="n">${money2(x.p)}</td><td class="n">${money2(x.t)}</td></tr>`).join('')).join('')}</tbody></table>
+ <div class="tt"><table><tr><td>Subtotal</td><td class="n">${money2(sub)}</td></tr><tr><td>Impuesto (${pr('b_tax')}%)</td><td class="n">${money2(sub*tax)}</td></tr><tr class="g"><td>Total</td><td class="n">${money2(sub*(1+tax))}</td></tr></table></div>
+ <p class="small">Precios de referencia; pueden variar según la tienda.</p>
+ <div class="ft">${CO.name} · ${CO.by} · ${CO.tel} · ${CO.mail}</div></div>`;}
+async function savePdf(html,fname,say){const dl=await dlP;await loadPdfLib();const sy=scrollY;scrollTo(0,0);
+ const blob=await window.html2pdf().set({margin:[8,8,10,8],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff',scrollX:0,scrollY:0},jsPDF:{unit:'mm',format:'letter',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.tt','.pblk']}}).from('<div style="width:720px;background:#fff">'+html+'</div>','string').outputPdf('blob');scrollTo(0,sy);
+ if(dl){await dl.save({filename:fname,data:blob});return}
+ const file=new File([blob],fname,{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fname});return}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+/* ===== Plantilla ===== */
+function resetQ(){M.forEach(m=>m.f.forEach(f=>{const e=$(m.id+'_'+f.id);if(f.ty==='c')e.checked=f.d;else e.value=f.d}));['cli_nombre','cli_dir','cli_tel','cli_email','cli_notas'].forEach(i=>$(i).value='');$('cli_dump').value='auto';$('cli_dumpmode').value='linea';$('cli_qplan').checked=false;$('cli_qfoto').checked=false;EX={};saveEX();PLAN={rooms:[],ops:[]};PSEL=null;savePlan();PH=[];savePH();renderPhotos();$('cli_fecha').value=today()}
+async function loadTpl(){let t;try{const r=await fetch('plantilla-cuarto-closet.json');if(!r.ok)throw 0;t=await r.json()}catch(e){msg('No se pudo abrir la plantilla. Revisa tu conexión.');return}
+ resetQ();
+ Object.entries(t.fields).forEach(([k,v])=>{const e=$(k);if(!e)return;if(e.type==='checkbox')e.checked=!!v;else e.value=v});
+ Object.entries(t.precios||{}).forEach(([k,v])=>{const e=$(k);if(e)e.value=v});
+ EX=JSON.parse(JSON.stringify(t.ex||{}));saveEX();PLAN=t.plan||{rooms:[],ops:[]};PSEL=null;savePlan();PH=t.fotos||[];await savePH();
+ Object.keys(IMG).forEach(k=>delete IMG[k]);$('cli_fecha').value=today();renderPhotos();calc();msg('Plantilla abierta. Ponle el nombre del cliente.')}
+
 /* ===== Eventos ===== */
 function show(){const h=location.hash.slice(1);view=VIEWS.some(x=>x[0]===h)?h:'presupuesto';
  VIEWS.forEach(([id])=>{$('v_'+id).hidden=id!==view;const a=$('nv_'+id);if(id===view){a.setAttribute('aria-current','page');a.scrollIntoView({block:'nearest',inline:'center'})}else a.removeAttribute('aria-current')});
@@ -700,13 +744,14 @@ $('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else if('rest' in d)X.ht=X.ht.filter(t=>t!==d.rest);
  else return;
  saveEX();calc()});
-$('resetP').addEventListener('click',()=>{ALLP.forEach(p=>$('pr_'+p[0]).value=p[2]);calc()});
+$('resetP').addEventListener('click',()=>{ALLP.forEach(p=>$('pr_'+p[0]).value=p[2]);$('pr_modo').value='hora';calc()});
 const msg=t=>{$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},4000)};
 function renderSaved(){const L=read(KS,[]);$('savedN').textContent=L.length?L.length+'':'';
  $('saved').innerHTML=L.length?L.map((q,i)=>`<li><span><b>${esc(q.name)}</b><br><small>${esc(q.date)} · ${money(q.total)}</small></span><button class="btn" type="button" data-open="${i}">Abrir</button><button class="btn" type="button" data-del="${i}">Borrar</button></li>`).join(''):'<li><span class="sub">Todavía no hay presupuestos guardados.</span></li>'}
 $('saveQ').addEventListener('click',()=>{const L=read(KS,[]),T=totals(),nm=$('cli_nombre').value.trim()||'Sin nombre';const all=snap();const o={};Object.keys(all).forEach(k=>{if(!k.startsWith('pr_'))o[k]=all[k]});
  const i=L.findIndex(q=>q.name===nm&&q.date===$('cli_fecha').value);const rec={name:nm,date:$('cli_fecha').value,total:T.tot,data:o,ex:JSON.parse(JSON.stringify(EX)),plan:JSON.parse(JSON.stringify(PLAN)),fotos:'fotos_'+nm+'_'+$('cli_fecha').value};idb.set(rec.fotos,PH);if(i>=0)L[i]=rec;else L.unshift(rec);store(KS,L.slice(0,50));renderSaved();msg('Guardado: '+nm)});
-$('newQ').addEventListener('click',()=>{M.forEach(m=>m.f.forEach(f=>{const e=$(m.id+'_'+f.id);if(f.ty==='c')e.checked=f.d;else e.value=f.d}));['cli_nombre','cli_dir','cli_tel','cli_email','cli_notas'].forEach(i=>$(i).value='');$('cli_dump').value='auto';EX={};saveEX();PLAN={rooms:[],ops:[]};PSEL=null;savePlan();PH=[];savePH();renderPhotos();$('cli_fecha').value=today();calc();msg('Presupuesto nuevo listo.')});
+$('tplQ').addEventListener('click',loadTpl);
+$('newQ').addEventListener('click',()=>{resetQ();calc();msg('Presupuesto nuevo listo.')});
 $('saved').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=read(KS,[]);
  if(b.dataset.open){const Q=L[+b.dataset.open];apply(Q.data);EX=Q.ex||{};saveEX();PLAN=Q.plan||{rooms:[],ops:[]};PSEL=null;savePlan();(Q.fotos?idb.get(Q.fotos):Promise.resolve(null)).then(v=>{PH=v||[];savePH();renderPhotos();calc()});calc();msg('Abierto: '+L[+b.dataset.open].name)}
  if(b.dataset.del){if(b.textContent!=='¿Seguro?'){b.textContent='¿Seguro?';return}const Q=L[+b.dataset.del];if(Q&&Q.fotos)idb.del(Q.fotos);L.splice(+b.dataset.del,1);store(KS,L);renderSaved()}});
@@ -729,6 +774,9 @@ $('pdf').addEventListener('click',async()=>{calc();const T=totals();if(!T.inc.le
   msg2('PDF listo. Ábrelo y elige Imprimir o Compartir.');
  }catch(e){msg2(e&&e.code==='declined'?'Descarga cancelada.':'No se pudo crear el PDF ('+(e&&(e.code||e.message)||'error')+'). Intenta de nuevo o usa "Copiar como texto".')}
  finally{b.disabled=false}});
+$('copyMat').addEventListener('click',async()=>{calc();if(!matText){$('msg3').textContent='No hay materiales en los trabajos incluidos.';return}try{await navigator.clipboard.writeText(matText);$('msg3').textContent='Lista copiada.'}catch(e){$('msg3').textContent='No se pudo copiar.'}});
+$('pdfMat').addEventListener('click',async()=>{calc();const T=totals();if(!projGroups(T).length){$('msg3').textContent='No hay materiales en los trabajos incluidos.';return}const b=$('pdfMat');b.disabled=true;$('msg3').textContent='Preparando el PDF…';
+ try{const c=cli();await savePdf(matDoc(T),'Materiales '+qnum(c)+' '+c.nm.replace(/[^\p{L}\p{N} ]/gu,'').trim()+'.pdf');$('msg3').textContent='Lista lista. Ábrela para imprimir o compartir.'}catch(e){$('msg3').textContent=e&&(e.code==='declined'||e.name==='AbortError')?'Cancelado.':'No se pudo crear el PDF.'}finally{b.disabled=false}});
 function alertBar(){const b=$('barT'),o=b.textContent;b.textContent='¡Copiado!';setTimeout(()=>b.textContent=o,1500)}
 const ro=new ResizeObserver(()=>{if(view==='piso')calc()});ro.observe($('plan'));
 planInit();photoInit();renderSaved();show();
