@@ -518,7 +518,7 @@ function quoteDoc(T,X){const c=cli();const buys=T.inc.filter(r=>r.cli&&r.R.mat.l
  ${buys.length?`<h3>Materiales que compra el cliente</h3><ul>${buys.map(r=>`<li><b>${r.m.name}:</b> ${r.R.mat.map(x=>esc(x.n)+' ('+x.q+' '+esc(x.u)+')').join(', ')}</li>`).join('')}</ul>`:''}
  ${c.notas?`<h3>Notas</h3><p>${esc(c.notas)}</p>`:''}
  ${quoteExtras(X)}
- <h3>Condiciones</h3><ul class="small"><li>Presupuesto válido por 15 días desde la fecha.</li><li>El depósito se usa para comprar materiales y apartar la fecha; el saldo se paga al terminar el trabajo.</li><li>No incluye daños ocultos (subpiso, humedad, cableado, estructura) ni permisos de la ciudad. Si aparecen, se cotizan aparte y solo se hacen con aprobación del cliente.</li>${T.inc.some(r=>r.m.id==='electrico')?'<li>El trabajo eléctrico con cableado lo realiza un electricista con licencia.</li>':''}</ul>
+ <h3>Condiciones</h3><ul class="small"><li>Presupuesto válido por 15 días desde la fecha.</li><li>${T.inc.every(r=>r.cli)?'El depósito aparta la fecha de trabajo':'El depósito se usa para comprar materiales y apartar la fecha'}; el saldo se paga al terminar el trabajo.</li><li>No incluye daños ocultos (subpiso, humedad, cableado, estructura) ni permisos de la ciudad. Si aparecen, se cotizan aparte y solo se hacen con aprobación del cliente.</li>${T.inc.some(r=>r.m.id==='electrico')?'<li>El trabajo eléctrico con cableado lo realiza un electricista con licencia.</li>':''}</ul>
  <div class="sig"><div>Firma del cliente / Fecha</div><div>${CO.owner} · ${CO.name}</div></div>
  <div class="ft">${CO.name} · ${CO.by} · ${CO.tel} · ${CO.mail}</div></div>`;}
 function quoteText(T){const c=cli();
